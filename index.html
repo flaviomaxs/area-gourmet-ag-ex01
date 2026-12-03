@@ -138,7 +138,7 @@ const nightBg = (() => {
   g.fillStyle = gr; g.fillRect(0, 0, 4, 512); const t = new THREE.CanvasTexture(c); t.colorSpace = THREE.SRGBColorSpace; return t;
 })();
 
-const sun = new THREE.DirectionalLight(0xfff0d8, 3.0);
+const sun = new THREE.DirectionalLight(0xfff0d8, 3.8);
 sun.position.copy(sunDir).multiplyScalar(30).add(R(1, 2.5, 0)); sun.target.position.copy(R(1, 2.5, 0));
 sun.castShadow = true; sun.shadow.mapSize.set(mobile ? 2048 : 4096, mobile ? 2048 : 4096);
 Object.assign(sun.shadow.camera, { left: -11, right: 11, top: 11, bottom: -11, near: 1, far: 80 });
@@ -324,7 +324,7 @@ function pendant(y) {                       // L01 a L03: cilindro preto D26, bo
 function sconce(x) {                        // L04 e L05: arandela tartaruga a +2,75 na parede da casa
   const p = R(x, 5.09, 2.75);
   const g = new THREE.Mesh(new THREE.SphereGeometry(0.06, 24, 12, 0, Math.PI * 2, 0, Math.PI / 2), glowMat); g.position.copy(p); g.rotation.x = Math.PI / 2; night.add(g);
-  const l = new THREE.PointLight(warm, 1.3, 8, 2); l.position.copy(p).add(new THREE.Vector3(0, 0, 0.12)); night.add(l);
+  const l = new THREE.PointLight(warm, 2.0, 8, 2); l.position.copy(p).add(new THREE.Vector3(0, 0, 0.12)); night.add(l);
 }
 [0.62, 3.60].forEach(sconce);
 { // LED-01 sob a prateleira de freijo (2,02 m, +1,69)
@@ -366,9 +366,8 @@ new GLTFLoader().parse(bin.buffer, '', (g) => {
   scene.add(root);
   const box = document.getElementById('discs');
   Object.keys(DISC).filter(k => groups[k]).forEach(k => {
-    const l = document.createElement('label'); l.innerHTML = `<input type="checkbox" ${k === 'Eletrica' ? '' : 'checked'} data-d="${k}"> ${DISC[k]}`; box.appendChild(l);
+    const l = document.createElement('label'); l.innerHTML = `<input type="checkbox" checked data-d="${k}"> ${DISC[k]}`; box.appendChild(l);
   });
-  (groups.Eletrica || []).forEach(n => n.visible = false);       // caixas e eletrodutos embutidos ficam ocultos por padrao
   box.addEventListener('change', e => { const d = e.target.dataset.d; (groups[d] || []).forEach(n => n.visible = e.target.checked); });
   document.getElementById('load').remove();
   setMode('dia'); view('bancada', true);
@@ -398,10 +397,13 @@ function setMode(m) {
   document.querySelectorAll('#modo button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   const day = m === 'dia';
   sky.visible = day; scene.background = day ? null : nightBg;
-  scene.environment = day ? envDay : envNight; scene.environmentIntensity = day ? 0.45 : 0.02;
-  sun.visible = day; hemi.intensity = day ? 0.35 : 0.02; hemi.color.set(day ? 0xf3efe6 : 0x34466a);
+  scene.environment = day ? envDay : envNight;
+  // three r160 nao tem scene.environmentIntensity: a intensidade vai em cada material
+  const k = day ? 0.55 : 0.03;   // dia: simula a luz rebatida sob o telhado
+  scene.traverse(o => { for (const mt of [].concat(o.material || [])) mt.envMapIntensity = (mt.userData.env0 ??= mt.envMapIntensity) * k; });
+  sun.visible = day; hemi.intensity = day ? 0.22 : 0.02; hemi.color.set(day ? 0xf3efe6 : 0x34466a);
   night.visible = !day; fire.visible = !day && document.getElementById('fogo').checked;
-  renderer.toneMappingExposure = day ? 0.85 : 0.6;
+  renderer.toneMappingExposure = day ? 1.0 : 0.9;
   if (M.led) M.led.emissiveIntensity = day ? 0.4 : 3.0;
   bloom.enabled = !day; bloom.strength = 0.4;
 }
